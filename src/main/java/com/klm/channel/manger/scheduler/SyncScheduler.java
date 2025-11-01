@@ -79,9 +79,11 @@ public class SyncScheduler {
     }
     
     /**
-     * Fetch bookings from all channels every 15 minutes
+     * Fetch bookings from all channels every 2 minutes
+     * Reduced from 15 minutes to minimize double-booking risk
+     * Note: Webhooks (if available) provide real-time updates, this is a fallback
      */
-    @Scheduled(cron = "0 */15 * * * ?") // Every 15 minutes
+    @Scheduled(cron = "0 */2 * * * ?") // Every 2 minutes (reduced from 15 to minimize risk)
     public void fetchBookings() {
         log.info("Starting scheduled booking fetch");
         
@@ -109,9 +111,10 @@ public class SyncScheduler {
     }
     
     /**
-     * Sync availability updates more frequently (every 15 minutes)
+     * Sync availability updates more frequently (every 2 minutes)
+     * Reduced from 15 minutes to keep availability synchronized more often
      */
-    @Scheduled(cron = "0 */15 * * * ?") // Every 15 minutes
+    @Scheduled(cron = "0 */2 * * * ?") // Every 2 minutes (reduced from 15)
     public void syncAvailabilityUpdates() {
         log.info("Starting scheduled availability sync");
         
