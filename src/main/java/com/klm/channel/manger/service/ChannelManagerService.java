@@ -169,6 +169,7 @@ public class ChannelManagerService {
     }
     
     // Fetch bookings from all channels
+    @Transactional
     public void fetchBookingsFromAllChannels(Long propertyId, LocalDate startDate, LocalDate endDate) {
         List<OtaCredential> credentials = otaCredentialRepository.findByPropertyId(propertyId);
         
@@ -184,12 +185,152 @@ public class ChannelManagerService {
                 for (Booking booking : bookings) {
                     if (!bookingRepository.findByOtaBookingIdAndChannelType(
                             booking.getOtaBookingId(), booking.getChannelType()).isPresent()) {
-                        bookingRepository.save(booking);
+                        // Save the booking
+                        booking = bookingRepository.save(booking);
+                        
+                        // Update availability based on this booking
+                        updateAvailabilityForBooking(booking);
+                        
+                        // Sync updated availability to OTHER channels (not the source channel)
+                        syncAvailabilityToOtherChannels(booking, credential.getChannelType());
+                        
+                        log.info("Processed booking {} from {} - availability updated and synced to other channels", 
+                                booking.getOtaBookingId(), credential.getChannelType());
                     }
                 }
                 log.info("Fetched {} bookings from {} for property {}", bookings.size(), credential.getChannelType(), propertyId);
             } catch (Exception e) {
                 log.error("Error fetching bookings from {} for property {}", credential.getChannelType(), propertyId, e);
+            }
+        }
+    }
+    
+    /**
+     * Update availability when a booking is received
+     * Decrements available rooms for each date in the booking period
+     */
+    @Transactional
+    public void updateAvailabilityForBooking(Booking booking) {
+        Room room = booking.getRoom();
+        LocalDate checkIn = booking.getCheckIn();
+        LocalDate checkOut = booking.getCheckOut();
+        Integer numberOfRooms = booking.getNumberOfRooms();
+        
+        // Iterate through each date in the booking period
+        LocalDate currentDate = checkIn;
+        while (currentDate.isBefore(checkOut)) {
+            Optional<Availability> availabilityOpt = availabilityRepository.findByRoomIdAndDate(
+                    room.getId(), currentDate);
+            
+            Availability availability;
+            if (availabilityOpt.isPresent()) {
+                availability = availabilityOpt.get();
+                // Decrement available rooms
+                int newAvailable = availability.getAvailableRooms() - numberOfRooms;
+                if (newAvailable < 0) {
+                    log.warn("Available rooms would be negative for room {} on {}. Setting to 0.", 
+                            room.getId(), currentDate);
+                    newAvailable = 0;
+                }
+                availability.setAvailableRooms(newAvailable);
+            } else {
+                // Create new availability record if it doesn't exist
+                availability = new Availability();
+                availability.setRoom(room);
+                availability.setDate(currentDate);
+                availability.setTotalRooms(room.getTotalRooms());
+                // Calculate available: total - booked
+                int available = room.getTotalRooms() - numberOfRooms;
+                availability.setAvailableRooms(Math.max(0, available));
+            }
+            
+            availabilityRepository.save(availability);
+            currentDate = currentDate.plusDays(1);
+        }
+        
+        log.info("Updated availability for booking {}: {} rooms from {} to {}", 
+                booking.getOtaBookingId(), numberOfRooms, checkIn, checkOut);
+    }
+    
+    /**
+     * Update availability when a booking is cancelled
+     * Increments available rooms for each date in the booking period
+     */
+    @Transactional
+    public void updateAvailabilityForCancellation(Booking booking) {
+        Room room = booking.getRoom();
+        LocalDate checkIn = booking.getCheckIn();
+        LocalDate checkOut = booking.getCheckOut();
+        Integer numberOfRooms = booking.getNumberOfRooms();
+        
+        // Iterate through each date in the booking period
+        LocalDate currentDate = checkIn;
+        while (currentDate.isBefore(checkOut)) {
+            Optional<Availability> availabilityOpt = availabilityRepository.findByRoomIdAndDate(
+                    room.getId(), currentDate);
+            
+            Availability availability;
+            if (availabilityOpt.isPresent()) {
+                availability = availabilityOpt.get();
+                // Increment available rooms
+                int newAvailable = availability.getAvailableRooms() + numberOfRooms;
+                // Don't exceed total rooms
+                if (newAvailable > availability.getTotalRooms()) {
+                    newAvailable = availability.getTotalRooms();
+                }
+                availability.setAvailableRooms(newAvailable);
+            } else {
+                // Create new availability record if it doesn't exist (shouldn't happen, but handle it)
+                availability = new Availability();
+                availability.setRoom(room);
+                availability.setDate(currentDate);
+                availability.setTotalRooms(room.getTotalRooms());
+                availability.setAvailableRooms(numberOfRooms);
+            }
+            
+            availabilityRepository.save(availability);
+            currentDate = currentDate.plusDays(1);
+        }
+        
+        log.info("Updated availability for cancelled booking {}: {} rooms from {} to {}", 
+                booking.getOtaBookingId(), numberOfRooms, checkIn, checkOut);
+    }
+    
+    /**
+     * Sync updated availability to other OTAs (excluding the source channel)
+     * This ensures all channels reflect the correct availability after a booking
+     */
+    private void syncAvailabilityToOtherChannels(Booking booking, ChannelType sourceChannelType) {
+        Room room = booking.getRoom();
+        Long propertyId = room.getProperty().getId();
+        Long roomId = room.getId();
+        LocalDate checkIn = booking.getCheckIn();
+        LocalDate checkOut = booking.getCheckOut();
+        
+        // Get all active credentials for this property
+        List<OtaCredential> allCredentials = otaCredentialRepository.findByPropertyId(propertyId);
+        
+        for (OtaCredential credential : allCredentials) {
+            // Skip the source channel (e.g., don't sync back to Agoda if booking came from Agoda)
+            if (!credential.getActive() || credential.getChannelType().equals(sourceChannelType)) {
+                continue;
+            }
+            
+            OtaService otaService = getOtaService(credential.getChannelType());
+            
+            try {
+                // Sync availability for the affected date range
+                boolean success = otaService.syncAvailability(propertyId, roomId, checkIn, checkOut);
+                if (success) {
+                    log.info("Synced availability to {} after booking from {}", 
+                            credential.getChannelType(), sourceChannelType);
+                } else {
+                    log.warn("Failed to sync availability to {} after booking from {}", 
+                            credential.getChannelType(), sourceChannelType);
+                }
+            } catch (Exception e) {
+                log.error("Error syncing availability to {} after booking from {}", 
+                        credential.getChannelType(), sourceChannelType, e);
             }
         }
     }
