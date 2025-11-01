@@ -4,6 +4,12 @@ import com.klm.channel.manger.dto.*;
 import com.klm.channel.manger.entity.*;
 import com.klm.channel.manger.repository.*;
 import com.klm.channel.manger.service.ChannelManagerService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +29,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/pms")
 @RequiredArgsConstructor
+@Tag(name = "PMS Integration API", description = "APIs for Property Management System integration with channel manager")
 public class PmsController {
     
     private final ChannelManagerService channelManagerService;
@@ -31,6 +38,12 @@ public class PmsController {
     private final BookingRepository bookingRepository;
     
     // Property endpoints
+    @Operation(summary = "Create a new property", description = "Register a new property in the channel manager system")
+    @ApiResponses(value = {
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Property created successfully",
+                    content = @Content(schema = @Schema(implementation = Property.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid input data")
+    })
     @PostMapping("/properties")
     public ResponseEntity<ApiResponse<Property>> createProperty(@Valid @RequestBody PropertyDto dto) {
         try {
@@ -43,14 +56,22 @@ public class PmsController {
         }
     }
     
+    @Operation(summary = "Get property by PMS ID", description = "Retrieve a property using its PMS property ID")
+    @ApiResponses(value = {
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Property found",
+                    content = @Content(schema = @Schema(implementation = Property.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Property not found")
+    })
     @GetMapping("/properties/{pmsPropertyId}")
-    public ResponseEntity<ApiResponse<Property>> getProperty(@PathVariable String pmsPropertyId) {
+    public ResponseEntity<ApiResponse<Property>> getProperty(
+            @Parameter(description = "PMS Property ID", required = true) @PathVariable String pmsPropertyId) {
         return propertyRepository.findByPmsPropertyId(pmsPropertyId)
                 .map(property -> ResponseEntity.ok(ApiResponse.success(property)))
                 .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(ApiResponse.error("Property not found")));
     }
     
+    @Operation(summary = "Get all properties", description = "Retrieve a list of all registered properties")
     @GetMapping("/properties")
     public ResponseEntity<ApiResponse<List<Property>>> getAllProperties() {
         List<Property> properties = propertyRepository.findAll();
@@ -58,6 +79,11 @@ public class PmsController {
     }
     
     // Room endpoints
+    @Operation(summary = "Create a new room", description = "Register a new room type for a property")
+    @ApiResponses(value = {
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Room created successfully"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid input data")
+    })
     @PostMapping("/rooms")
     public ResponseEntity<ApiResponse<Room>> createRoom(@Valid @RequestBody RoomDto dto) {
         try {
@@ -70,13 +96,16 @@ public class PmsController {
         }
     }
     
+    @Operation(summary = "Get rooms by property", description = "Retrieve all rooms for a specific property")
     @GetMapping("/properties/{pmsPropertyId}/rooms")
-    public ResponseEntity<ApiResponse<List<Room>>> getRoomsByProperty(@PathVariable String pmsPropertyId) {
+    public ResponseEntity<ApiResponse<List<Room>>> getRoomsByProperty(
+            @Parameter(description = "PMS Property ID", required = true) @PathVariable String pmsPropertyId) {
         List<Room> rooms = roomRepository.findByPmsPropertyId(pmsPropertyId);
         return ResponseEntity.ok(ApiResponse.success(rooms));
     }
     
     // Availability endpoints
+    @Operation(summary = "Update availability", description = "Update room availability for a specific date")
     @PostMapping("/availability")
     public ResponseEntity<ApiResponse<Availability>> updateAvailability(@Valid @RequestBody AvailabilityDto dto) {
         try {
@@ -89,6 +118,7 @@ public class PmsController {
         }
     }
     
+    @Operation(summary = "Bulk update availability", description = "Update availability for multiple dates at once")
     @PostMapping("/availability/bulk")
     public ResponseEntity<ApiResponse<String>> updateAvailabilityBulk(@Valid @RequestBody List<AvailabilityDto> dtos) {
         try {
@@ -104,6 +134,7 @@ public class PmsController {
     }
     
     // Rate endpoints
+    @Operation(summary = "Update rate", description = "Update room rate for a specific date and channel")
     @PostMapping("/rates")
     public ResponseEntity<ApiResponse<Rate>> updateRate(@Valid @RequestBody RateDto dto) {
         try {
@@ -116,6 +147,7 @@ public class PmsController {
         }
     }
     
+    @Operation(summary = "Bulk update rates", description = "Update rates for multiple dates at once")
     @PostMapping("/rates/bulk")
     public ResponseEntity<ApiResponse<String>> updateRatesBulk(@Valid @RequestBody List<RateDto> dtos) {
         try {
@@ -131,13 +163,14 @@ public class PmsController {
     }
     
     // Sync endpoints
+    @Operation(summary = "Sync to channels", description = "Synchronize availability and/or rates to all connected OTA channels")
     @PostMapping("/sync")
     public ResponseEntity<ApiResponse<String>> syncToChannels(
-            @RequestParam Long propertyId,
-            @RequestParam(required = false) Long roomId,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
-            @RequestParam(defaultValue = "FULL") String syncType) {
+            @Parameter(description = "Property ID", required = true) @RequestParam Long propertyId,
+            @Parameter(description = "Room ID (optional, if not provided all rooms will be synced)") @RequestParam(required = false) Long roomId,
+            @Parameter(description = "Start date (ISO format: yyyy-MM-dd)", required = true) @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @Parameter(description = "End date (ISO format: yyyy-MM-dd)", required = true) @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @Parameter(description = "Sync type: AVAILABILITY, RATE, or FULL (default: FULL)") @RequestParam(defaultValue = "FULL") String syncType) {
         
         try {
             if (roomId != null) {
@@ -157,11 +190,12 @@ public class PmsController {
         }
     }
     
+    @Operation(summary = "Fetch bookings from channels", description = "Manually trigger fetching of bookings from all connected OTA channels")
     @PostMapping("/bookings/fetch")
     public ResponseEntity<ApiResponse<String>> fetchBookings(
-            @RequestParam Long propertyId,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+            @Parameter(description = "Property ID", required = true) @RequestParam Long propertyId,
+            @Parameter(description = "Start date (ISO format: yyyy-MM-dd)", required = true) @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @Parameter(description = "End date (ISO format: yyyy-MM-dd)", required = true) @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
         
         try {
             channelManagerService.fetchBookingsFromAllChannels(propertyId, startDate, endDate);
@@ -173,10 +207,11 @@ public class PmsController {
         }
     }
     
+    @Operation(summary = "Get bookings", description = "Retrieve bookings, optionally filtered by property or room")
     @GetMapping("/bookings")
     public ResponseEntity<ApiResponse<List<Booking>>> getBookings(
-            @RequestParam(required = false) Long propertyId,
-            @RequestParam(required = false) Long roomId) {
+            @Parameter(description = "Property ID (optional)") @RequestParam(required = false) Long propertyId,
+            @Parameter(description = "Room ID (optional)") @RequestParam(required = false) Long roomId) {
         
         List<Booking> bookings;
         if (roomId != null) {
@@ -195,6 +230,7 @@ public class PmsController {
     }
     
     // OTA Credential endpoints
+    @Operation(summary = "Save OTA credentials", description = "Configure OTA API credentials for a property")
     @PostMapping("/ota-credentials")
     public ResponseEntity<ApiResponse<OtaCredential>> saveOtaCredential(@Valid @RequestBody OtaCredentialDto dto) {
         try {
@@ -208,6 +244,7 @@ public class PmsController {
     }
     
     // Room Mapping endpoints
+    @Operation(summary = "Create room mapping", description = "Map a PMS room to an OTA-specific room type")
     @PostMapping("/room-mappings")
     public ResponseEntity<ApiResponse<RoomMapping>> createRoomMapping(@Valid @RequestBody RoomMappingDto dto) {
         try {
