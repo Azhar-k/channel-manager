@@ -40,7 +40,8 @@ public class OtaCredential {
     
     private LocalDateTime tokenExpiresAt;
     
-    private String propertyId; // OTA's property ID
+    @Column(name = "ota_property_id")
+    private String otaPropertyId; // OTA's property ID (not our property, but OTA's internal ID)
     
     private String additionalConfig; // JSON string for channel-specific config
     

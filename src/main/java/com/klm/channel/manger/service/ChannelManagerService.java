@@ -357,7 +357,7 @@ public class ChannelManagerService {
         credential.setApiSecret(dto.getApiSecret());
         credential.setAccessToken(dto.getAccessToken());
         credential.setRefreshToken(dto.getRefreshToken());
-        credential.setPropertyId(dto.getPropertyIdOta());
+        credential.setOtaPropertyId(dto.getPropertyIdOta());
         credential.setAdditionalConfig(dto.getAdditionalConfig());
         credential.setActive(dto.getActive() != null ? dto.getActive() : true);
         

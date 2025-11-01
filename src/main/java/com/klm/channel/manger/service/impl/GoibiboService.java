@@ -58,7 +58,7 @@ public class GoibiboService implements OtaService {
             HttpHeaders headers = createHeaders(credential);
             HttpEntity<Map<String, Object>> request = new HttpEntity<>(requestBody, headers);
             
-            String url = GOIBIBO_API_BASE_URL + "/" + credential.getPropertyId() + "/inventory/update";
+            String url = GOIBIBO_API_BASE_URL + "/" + credential.getOtaPropertyId() + "/inventory/update";
             ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
                     url, HttpMethod.POST, request, new ParameterizedTypeReference<Map<String, Object>>() {});
             
@@ -101,7 +101,7 @@ public class GoibiboService implements OtaService {
             HttpHeaders headers = createHeaders(credential);
             HttpEntity<Map<String, Object>> request = new HttpEntity<>(requestBody, headers);
             
-            String url = GOIBIBO_API_BASE_URL + "/" + credential.getPropertyId() + "/pricing/update";
+            String url = GOIBIBO_API_BASE_URL + "/" + credential.getOtaPropertyId() + "/pricing/update";
             ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
                     url, HttpMethod.POST, request, new ParameterizedTypeReference<Map<String, Object>>() {});
             
@@ -135,7 +135,7 @@ public class GoibiboService implements OtaService {
             HttpHeaders headers = createHeaders(credential);
             HttpEntity<Void> request = new HttpEntity<>(headers);
             
-            String url = GOIBIBO_API_BASE_URL + "/" + credential.getPropertyId() + "/bookings" +
+            String url = GOIBIBO_API_BASE_URL + "/" + credential.getOtaPropertyId() + "/bookings" +
                     "?from_date=" + startDate.format(DATE_FORMATTER) +
                     "&to_date=" + endDate.format(DATE_FORMATTER);
             

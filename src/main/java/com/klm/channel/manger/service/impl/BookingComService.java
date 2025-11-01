@@ -60,7 +60,7 @@ public class BookingComService implements OtaService {
             HttpHeaders headers = createHeaders(credential);
             HttpEntity<Map<String, Object>> request = new HttpEntity<>(requestBody, headers);
             
-            String url = BOOKING_COM_API_BASE_URL + "/hotels/" + credential.getPropertyId() + "/availability";
+            String url = BOOKING_COM_API_BASE_URL + "/hotels/" + credential.getOtaPropertyId() + "/availability";
             ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
                     url, HttpMethod.PUT, request, new ParameterizedTypeReference<Map<String, Object>>() {});
             
@@ -105,7 +105,7 @@ public class BookingComService implements OtaService {
             HttpHeaders headers = createHeaders(credential);
             HttpEntity<Map<String, Object>> request = new HttpEntity<>(requestBody, headers);
             
-            String url = BOOKING_COM_API_BASE_URL + "/hotels/" + credential.getPropertyId() + "/rates";
+            String url = BOOKING_COM_API_BASE_URL + "/hotels/" + credential.getOtaPropertyId() + "/rates";
             ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
                     url, HttpMethod.PUT, request, new ParameterizedTypeReference<Map<String, Object>>() {});
             
@@ -139,7 +139,7 @@ public class BookingComService implements OtaService {
             HttpHeaders headers = createHeaders(credential);
             HttpEntity<Void> request = new HttpEntity<>(headers);
             
-            String url = BOOKING_COM_API_BASE_URL + "/hotels/" + credential.getPropertyId() + "/bookings" +
+            String url = BOOKING_COM_API_BASE_URL + "/hotels/" + credential.getOtaPropertyId() + "/bookings" +
                     "?checkin_from=" + startDate.format(DATE_FORMATTER) +
                     "&checkin_to=" + endDate.format(DATE_FORMATTER);
             

@@ -58,7 +58,7 @@ public class AgodaService implements OtaService {
             HttpHeaders headers = createHeaders(credential);
             HttpEntity<Map<String, Object>> request = new HttpEntity<>(requestBody, headers);
             
-            String url = AGODA_API_BASE_URL + "/properties/" + credential.getPropertyId() + "/inventory";
+            String url = AGODA_API_BASE_URL + "/properties/" + credential.getOtaPropertyId() + "/inventory";
             ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
                     url, HttpMethod.PUT, request, new ParameterizedTypeReference<Map<String, Object>>() {});
             
@@ -101,7 +101,7 @@ public class AgodaService implements OtaService {
             HttpHeaders headers = createHeaders(credential);
             HttpEntity<Map<String, Object>> request = new HttpEntity<>(requestBody, headers);
             
-            String url = AGODA_API_BASE_URL + "/properties/" + credential.getPropertyId() + "/pricing";
+            String url = AGODA_API_BASE_URL + "/properties/" + credential.getOtaPropertyId() + "/pricing";
             ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
                     url, HttpMethod.PUT, request, new ParameterizedTypeReference<Map<String, Object>>() {});
             
@@ -135,7 +135,7 @@ public class AgodaService implements OtaService {
             HttpHeaders headers = createHeaders(credential);
             HttpEntity<Void> request = new HttpEntity<>(headers);
             
-            String url = AGODA_API_BASE_URL + "/properties/" + credential.getPropertyId() + "/reservations" +
+            String url = AGODA_API_BASE_URL + "/properties/" + credential.getOtaPropertyId() + "/reservations" +
                     "?check_in_from=" + startDate.format(DATE_FORMATTER) +
                     "&check_in_to=" + endDate.format(DATE_FORMATTER);
             
